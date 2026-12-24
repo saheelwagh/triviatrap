@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS resources (
   captured_at TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'queued',  -- queued | extracting | done | failed
   error TEXT,
-  stats TEXT
+  stats TEXT,
+  summary TEXT                            -- JSON: what, where, when, why, connections
 );
 CREATE TABLE IF NOT EXISTS cards (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -65,6 +66,9 @@ def connect() -> sqlite3.Connection:
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("PRAGMA busy_timeout=30000")
     con.executescript(SCHEMA)
+    if "summary" not in {r[1] for r in con.execute("PRAGMA table_info(resources)")}:  # stores made before summaries
+        con.execute("ALTER TABLE resources ADD COLUMN summary TEXT")
+        con.commit()
     return con
 
 
@@ -78,4 +82,5 @@ def card_dict(row: sqlite3.Row) -> dict:
 def resource_dict(row: sqlite3.Row) -> dict:
     d = dict(row)
     d["stats"] = json.loads(d["stats"]) if d.get("stats") else None
+    d["summary"] = json.loads(d["summary"]) if d.get("summary") else None
     return d

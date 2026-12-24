@@ -5,7 +5,7 @@ import os
 import re
 import traceback
 
-from . import capture, config, db, extract
+from . import capture, config, db, extract, summarize
 
 
 def _claim_next(con):
@@ -37,12 +37,17 @@ def process_one(rid: int) -> dict:
     con = db.connect()
     try:
         prepare_source(con, rid)
-        return extract.extract_resource(rid)
+        result = extract.extract_resource(rid)
     except Exception as e:  # keep the queue moving; the digest reports failures
         con.execute("UPDATE resources SET status = 'failed', error = ? WHERE id = ?", (f"{type(e).__name__}: {e}"[:500], rid))
         con.commit()
         traceback.print_exc()
         return {"ok": False, "resource_id": rid, "error": str(e)[:300]}
+    try:  # the summary is a convenience; the cards are already saved
+        result["summary"] = bool(summarize.summarize_resource(rid).get("ok"))
+    except Exception as e:
+        result["summary_error"] = f"{type(e).__name__}: {e}"[:200]
+    return result
 
 
 def run(drain: bool = True) -> dict:

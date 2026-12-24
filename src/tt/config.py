@@ -134,4 +134,12 @@ def llm_timeout() -> float:
 
 
 def digest_max_cards() -> int:
-    return int(_env("TT_DIGEST_MAX_CARDS", "25"))
+    return int(_env("TT_DIGEST_MAX_CARDS", "200"))
+
+
+def port() -> int:
+    return int(_env("TT_PORT", "8765"))
+
+
+def digest_url() -> str:
+    return f"http://127.0.0.1:{port()}/"

@@ -16,7 +16,7 @@ import argparse
 import json
 import sys
 
-from . import capture, config, db, digest, extract, llm, review, search, worker
+from . import capture, config, db, digest, extract, llm, review, search, summarize, worker
 
 
 def emit(obj: dict, text_only: bool = False) -> None:
@@ -50,7 +50,13 @@ def main(argv=None) -> int:
     d = sub.add_parser("digest")
     d.add_argument("--since")
     d.add_argument("--text", action="store_true", help="print only the message text")
+    d.add_argument("--full", action="store_true", help="every card with its quote instead of the summary view")
+    d.add_argument("--notify", action="store_true", help="finish summaries and show a desktop notification")
     d.add_argument("--max", type=int)
+
+    sm = sub.add_parser("summarize", help="what / where / when / why / connections for sources")
+    sm.add_argument("resource_id", nargs="?", type=int)
+    sm.add_argument("--all", action="store_true", help="redo every source, not only those without a summary")
 
     r = sub.add_parser("review")
     r.add_argument("card_id", nargs="?", type=int)
@@ -100,7 +106,21 @@ def main(argv=None) -> int:
         worker.prepare_source(con, a.resource_id)
         emit(extract.extract_resource(a.resource_id, a.model))
     elif a.cmd == "digest":
-        emit(digest.build(a.since, a.max), text_only=a.text)
+        if a.notify:
+            emit(digest.notify())
+        else:
+            d = digest.build(a.since, a.max)
+            if a.full:
+                d["text"] = d["full_text"]
+            emit(d, text_only=a.text)
+    elif a.cmd == "summarize":
+        if a.resource_id:
+            emit(summarize.summarize_resource(a.resource_id))
+        elif a.all:
+            rows = db.connect().execute("SELECT id FROM resources WHERE status = 'done' AND source_text_path IS NOT NULL")
+            emit({"ok": True, "results": [summarize.summarize_resource(r["id"]) for r in rows.fetchall()]})
+        else:
+            emit({"ok": True, "results": summarize.summarize_missing()})
     elif a.cmd == "review":
         if a.batch:
             emit(review.apply_batch(a.batch))

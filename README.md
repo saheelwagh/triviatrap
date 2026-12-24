@@ -21,12 +21,15 @@ flowchart LR
     V -- "fails" --> D[("dropped, with the reason")]
     V -- "passes" --> Q
     S["OpenClaw automation<br/>9 PM daily"] -->|tt digest| C
-    S -->|posts the digest| T
+    S -->|desktop notification| N["Mac notification"]
 ```
 
 - **OpenClaw** receives Telegram messages, and its agent (`Qwen3-30B-A3B-Instruct-2507` on Nebius) turns each
-  one into exactly one `tt` command. OpenClaw delivers the replies and runs the 9 PM digest as a scheduled job
-  that posts `tt digest` output straight to Telegram (no model call).
+  one into exactly one `tt` command. OpenClaw delivers the replies and runs a 9 PM job that finishes the source
+  summaries and shows a desktop notification. You read the digest on the laptop with `tt digest --text`;
+  Telegram stays for input.
+- **Summaries:** after extraction, one more model call writes five short lines per source: what, where, when,
+  why, and connections. Each line is checked like a card: a number or name that is not in the source drops it.
 - **`tt`** does all the deterministic work and holds the model calls, with strict schemas. Every command prints
   JSON. Extraction runs in a background worker, so the bot answers "Got it, 3 items today." at once.
 - **Only `tt` can run.** The exec policy is an allowlist with a single entry, and any other command is refused
@@ -59,7 +62,7 @@ labelled **source-quoted, not independently verified**.
 |---|---|
 | `https://en.wikipedia.org/wiki/Emu_War for the Jan 10 offsite` | Saved and queued, filed under project "Jan 10 offsite". Reply: "Got it, 1 item today." |
 | A pasted fact or paragraph | Saved as text and queued |
-| (9 PM) | The digest arrives: cards grouped by source, each with its quote, location, signals, and flags |
+| (9 PM) | A desktop notification. `tt digest --text` lists each source as What / Where / When / Why / Connections plus its card numbers; `tt digest --full` shows every card with its quote |
 | `14k 15s 16d 17n needs a visual` | Card 14 kept, 15 starred, 16 discarded, 17 kept with a note |
 | `starred science cards not used at Jan 10 offsite` | The matching cards, facts only |
 | `used 12 at Jan 10 offsite` | Card 12 recorded as used there and archived |
@@ -141,9 +144,9 @@ Factory API key, and a Telegram bot token from [@BotFather](https://t.me/BotFath
 
    ```bash
    openclaw automations add --name triviatrap-digest --cron "0 21 * * *" --tz Asia/Kolkata --exact \
-     --agent main --session isolated --command-argv "[\"$HOME/.local/bin/tt\",\"digest\",\"--text\"]" \
-     --announce --channel telegram --to <YOUR_TELEGRAM_ID>
-   openclaw automations run <JOB_ID>     # send one now to test
+     --agent main --session isolated --command-argv "[\"$HOME/.local/bin/tt\",\"digest\",\"--notify\"]" --no-deliver
+   openclaw automations run <JOB_ID>     # shows the notification now
+   tt digest --text                      # read the digest
    ```
 
 ## Measurement
