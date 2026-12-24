@@ -1,0 +1,15 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+eval/out/
+workspace/.openclaw/
+workspace/memory/
+workspace/MEMORY.md
+workspace/USER.md
+workspace/IDENTITY.md
+workspace/BOOTSTRAP.md
+workspace/HEARTBEAT.md
+workspace/TOOLS.md
+.DS_Store
